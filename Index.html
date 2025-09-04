@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>3D Cat ID Visualization</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #000;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        
+        #menu {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .element {
+            width: 120px;
+            height: 160px;
+            box-shadow: 0px 0px 12px rgba(0,255,255,0.5);
+            border: 1px solid rgba(127,255,255,0.25);
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            cursor: pointer;
+            background: rgba(0,127,127,0.25);
+        }
+        
+        .element:hover {
+            box-shadow: 0px 0px 12px rgba(0,255,255,0.75);
+            border: 1px solid rgba(127,255,255,0.75);
+        }
+        
+        .element .symbol {
+            position: absolute;
+            top: 40px;
+            left: 0px;
+            right: 0px;
+            font-size: 60px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.75);
+            text-shadow: 0 0 10px rgba(0,255,255,0.95);
+        }
+        
+        .element .details {
+            position: absolute;
+            bottom: 15px;
+            left: 0px;
+            right: 0px;
+            font-size: 12px;
+            color: rgba(127,255,255,0.75);
+        }
+
+        button {
+            color: #fff;
+            background: transparent;
+            outline: 1px solid rgba(127,255,255,0.75);
+            border: 0px;
+            padding: 5px 10px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background-color: rgba(0,255,255,0.5);
+        }
+        
+        button:active {
+            color: #000000;
+            background-color: rgba(0,255,255,0.75);
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: #fff;
+            padding: 5px;
+            font-family: Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>3D Cat ID Visualization</h1>
+        <p>Click and drag to rotate, scroll to zoom, click elements for details</p>
+    </div>
+    <div id="container"></div>
+    <div id="menu">
+        <button id="table">TABLE</button>
+        <button id="sphere">SPHERE</button>
+        <button id="helix">HELIX</button>
+        <button id="grid">GRID</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/TrackballControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/renderers/CSS3DRenderer.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <script>
+        let camera, scene, renderer;
+        let controls;
+        let objects = [];
+        let targets = { table: [], sphere: [], helix: [], grid: [] };
+
+        // Cat ID data
+        const catColors = {
+            'a': { symbol: 'a', name: 'Blue', details: 'Color', color: '#4169E1' },
+            'b': { symbol: 'b', name: 'Chocolate', details: 'Color', color: '#8B4513' },
+            'c': { symbol: 'c', name: 'Lilac', details: 'Color', color: '#C8A2C8' },
+            'd': { symbol: 'd', name: 'Red', details: 'Color', color: '#FF4500' },
+            'e': { symbol: 'e', name: 'Cream', details: 'Color', color: '#FFFACD' },
+            'f': { symbol: 'f', name: 'Black tortie', details: 'Color', color: '#2F4F4F' },
+            'g': { symbol: 'g', name: 'Blue tortie', details: 'Color', color: '#6495ED' },
+            'h': { symbol: 'h', name: 'Chocolate tortie', details: 'Color', color: '#A0522D' },
+            'j': { symbol: 'j', name: 'Lilac tortie', details: 'Color', color: '#DDA0DD' },
+            'm': { symbol: 'm', name: 'Dilute modifier', details: 'Color', color: '#9370DB' },
+            'n': { symbol: 'n', name: 'Black/Seal', details: 'Color', color: '#000000' },
+            'o': { symbol: 'o', name: 'Cinnamon', details: 'Color', color: '#D2691E' },
+            'p': { symbol: 'p', name: 'Fawn', details: 'Color', color: '#DEB887' },
+            'q': { symbol: 'q', name: 'Cinnamon tortie', details: 'Color', color: '#CD853F' },
+            'r': { symbol: 'r', name: 'Fawn tortie', details: 'Color', color: '#F5DEB3' },
+            's': { symbol: 's', name: 'Silver/Smoke', details: 'Color', color: '#C0C0C0' },
+            't': { symbol: 't', name: 'Amber', details: 'Color', color: '#FFBF00' },
+            'u': { symbol: 'u', name: 'Corin', details: 'Color', color: '#B87333' },
+            'w': { symbol: 'w', name: 'White', details: 'Color', color: '#FFFFFF' },
+            'x': { symbol: 'x', name: 'Unrecognized', details: 'Color', color: '#708090' },
+            'y': { symbol: 'y', name: 'Golden', details: 'Color', color: '#FFD700' },
+            'z': { symbol: 'z', name: 'Russet', details: 'Color', color: '#8B4513' }
+        };
+
+        const catPatterns = {
+            '01': { symbol: '01', name: 'Van', details: 'Pattern', color: '#E6E6FA' },
+            '02': { symbol: '02', name: 'Harlequin', details: 'Pattern', color: '#F0F8FF' },
+            '03': { symbol: '03', name: 'Bicolour', details: 'Pattern', color: '#F5F5F5' },
+            '04': { symbol: '04', name: 'Mitted', details: 'Pattern', color: '#F8F8FF' },
+            '05': { symbol: '05', name: 'Less than mitted', details: 'Pattern', color: '#FAEBD7' },
+            '09': { symbol: '09', name: 'Unspecified white', details: 'Pattern', color: '#FFFFFF' },
+            '11': { symbol: '11', name: 'Shaded', details: 'Pattern', color: '#DCDCDC' },
+            '12': { symbol: '12', name: 'Shell/Chinchilla', details: 'Pattern', color: '#E0E0E0' },
+            '14': { symbol: '14', name: 'Charcoal', details: 'Pattern', color: '#696969' },
+            '21': { symbol: '21', name: 'Unspecified tabby', details: 'Pattern', color: '#BDB76B' },
+            '22': { symbol: '22', name: 'Classic tabby', details: 'Pattern', color: '#DAA520' },
+            '23': { symbol: '23', name: 'Mackerel tabby', details: 'Pattern', color: '#B8860B' },
+            '24': { symbol: '24', name: 'Spotted tabby', details: 'Pattern', color: '#CD853F' },
+            '25': { symbol: '25', name: 'Ticked tabby', details: 'Pattern', color: '#D2B48C' },
+            '31': { symbol: '31', name: 'Sepia', details: 'Pattern', color: '#8B4513' },
+            '32': { symbol: '32', name: 'Mink', details: 'Pattern', color: '#A0522D' },
+            '33': { symbol: '33', name: 'Pointed', details: 'Pattern', color: '#DEB887' },
+            '34': { symbol: '34', name: 'Recessive white', details: 'Pattern', color: '#F5F5F5' }
+        };
+
+        const catEyeColors = {
+            '61': { symbol: '61', name: 'Blue eyed', details: 'Eye Color', color: '#1E90FF' },
+            '62': { symbol: '62', name: 'Orange eyed', details: 'Eye Color', color: '#FF8C00' },
+            '63': { symbol: '63', name: 'Odd eyed', details: 'Eye Color', color: '#FF1493' },
+            '64': { symbol: '64', name: 'Green eyed', details: 'Eye Color', color: '#228B22' },
+            '65': { symbol: '65', name: 'Sepia eye color', details: 'Eye Color', color: '#8B4513' },
+            '66': { symbol: '66', name: 'Mink eye color', details: 'Eye Color', color: '#A0522D' },
+            '67': { symbol: '67', name: 'Pointed eye color', details: 'Eye Color', color: '#87CEEB' },
+            '68': { symbol: '68', name: 'Dominant blue eyed', details: 'Eye Color', color: '#4169E1' },
+            '69': { symbol: '69', name: 'Dominant odd eyed', details: 'Eye Color', color: '#DA70D6' }
+        };
+
+        // Combine all items into one table
+        let allCatIDs = [];
+        
+        // Add colors first
+        Object.values(catColors).forEach(item => {
+            allCatIDs.push(item);
+        });
+        
+        // Add patterns
+        Object.values(catPatterns).forEach(item => {
+            allCatIDs.push(item);
+        });
+        
+        // Add eye colors
+        Object.values(catEyeColors).forEach(item => {
+            allCatIDs.push(item);
+        });
+
+        function init() {
+            // Wait for libraries to load
+            if (typeof THREE === 'undefined' || typeof THREE.CSS3DRenderer === 'undefined' || typeof TWEEN === 'undefined') {
+                console.log('Waiting for libraries to load...');
+                setTimeout(init, 100);
+                return;
+            }
+
+            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1, 10000);
+            camera.position.z = 3000;
+
+            scene = new THREE.Scene();
+
+            // Create elements
+            for (let i = 0; i < allCatIDs.length; i++) {
+                const item = allCatIDs[i];
+                
+                const element = document.createElement('div');
+                element.className = 'element';
+
+                const symbol = document.createElement('div');
+                symbol.className = 'symbol';
+                symbol.textContent = item.symbol;
+                element.appendChild(symbol);
+
+                const details = document.createElement('div');
+                details.className = 'details';
+                details.innerHTML = item.name + '<br>' + item.details;
+                element.appendChild(details);
+
+                // Add click event
+                element.addEventListener('click', (function(currentItem) {
+                    return function() {
+                        this.style.backgroundColor = currentItem.color;
+                        alert(`Selected: ${currentItem.symbol} - ${currentItem.name} (${currentItem.details})`);
+                    };
+                })(item));
+
+                const objectCSS = new THREE.CSS3DObject(element);
+                objectCSS.position.x = Math.random() * 4000 - 2000;
+                objectCSS.position.y = Math.random() * 4000 - 2000;
+                objectCSS.position.z = Math.random() * 4000 - 2000;
+                scene.add(objectCSS);
+
+                objects.push(objectCSS);
+            }
+
+            // Table layout
+            for (let i = 0; i < objects.length; i++) {
+                const row = Math.floor(i / 8);
+                const col = i % 8;
+                
+                const xPos = (col * 140) - 490;
+                const yPos = (row * 180) - (Math.floor(objects.length / 8) * 180) / 2 + 90;
+
+                const target = new THREE.Object3D();
+                target.position.x = xPos;
+                target.position.y = yPos;
+                target.position.z = 0;
+
+                targets.table.push(target);
+            }
+
+            // Sphere layout
+            const sphereRadius = 800;
+            for (let i = 0, l = objects.length; i < l; i++) {
+                const phi = Math.acos(-1 + (2 * i) / l);
+                const theta = Math.sqrt(l * Math.PI) * phi;
+
+                const target = new THREE.Object3D();
+                target.position.setFromSphericalCoords(sphereRadius, phi, theta);
+
+                const vector = new THREE.Vector3();
+                vector.copy(target.position).multiplyScalar(2);
+                target.lookAt(vector);
+
+                targets.sphere.push(target);
+            }
+
+            // Helix layout
+            const helixRadius = 700;
+            const helixAngle = 0.175;
+            const cylinderY = helixRadius * 2;
+
+            for (let i = 0, l = objects.length; i < l; i++) {
+                const theta = i * helixAngle + Math.PI;
+                const y = -(i * 8) + cylinderY;
+
+                const target = new THREE.Object3D();
+                target.position.setFromCylindricalCoords(helixRadius, theta, y);
+
+                const vector = new THREE.Vector3();
+                vector.x = target.position.x * 2;
+                vector.y = target.position.y;
+                vector.z = target.position.z * 2;
+
+                target.lookAt(vector);
+                targets.helix.push(target);
+            }
+
+            // Grid layout
+            for (let i = 0; i < objects.length; i++) {
+                const target = new THREE.Object3D();
+
+                const row = Math.floor(i / 5);
+                const col = i % 5;
+                const depth = Math.floor(row / 5);
+                const rowInDepth = row % 5;
+
+                target.position.x = (col * 400) - 800;
+                target.position.y = (rowInDepth * 400) - 800;
+                target.position.z = (depth * 400) - 800;
+
+                targets.grid.push(target);
+            }
+
+            renderer = new THREE.CSS3DRenderer();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // Controls
+            controls = new THREE.TrackballControls(camera, renderer.domElement);
+            controls.minDistance = 500;
+            controls.maxDistance = 6000;
+            controls.addEventListener('change', render);
+
+            // Button listeners
+            document.getElementById('table').addEventListener('click', function () {
+                transform(targets.table, 2000);
+            });
+
+            document.getElementById('sphere').addEventListener('click', function () {
+                transform(targets.sphere, 2000);
+            });
+
+            document.getElementById('helix').addEventListener('click', function () {
+                transform(targets.helix, 2000);
+            });
+
+            document.getElementById('grid').addEventListener('click', function () {
+                transform(targets.grid, 2000);
+            });
+
+            transform(targets.table, 2000);
+            window.addEventListener('resize', onWindowResize);
+            
+            animate();
+        }
+
+        function transform(targets, duration) {
+            TWEEN.removeAll();
+
+            for (let i = 0; i < objects.length; i++) {
+                const object = objects[i];
+                const target = targets[i];
+
+                new TWEEN.Tween(object.position)
+                    .to({ x: target.position.x, y: target.position.y, z: target.position.z }, Math.random() * duration + duration)
+                    .easing(TWEEN.Easing.Exponential.InOut)
+                    .start();
+
+                new TWEEN.Tween(object.rotation)
+                    .to({ x: target.rotation.x, y: target.rotation.y, z: target.rotation.z }, Math.random() * duration + duration)
+                    .easing(TWEEN.Easing.Exponential.InOut)
+                    .start();
+            }
+
+            new TWEEN.Tween({})
+                .to({}, duration * 2)
+                .onUpdate(render)
+                .start();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            render();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+        }
+
+        function render() {
+            renderer.render(scene, camera);
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
